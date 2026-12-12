@@ -1,59 +1,94 @@
 <script setup>
-const contact = {
-    firstName: 'Camille',
-    lastName: 'Durand',
-    service: 'Accueil',
-    email: 'camille.durand@exemple.fr',
-    remote: true,
-    skills: ['Accueil du public', 'Prise de rendez-vous', 'Bureautique'],
-};
+import { ref, computed } from "vue";
 
-const contacts = [
-    { id: 1, firstName: 'Camille', lastName: 'Durand', service: 'Accueil', email: 'camille.durand@exemple.fr', remote: true },
-    { id: 2, firstName: 'Lucas', lastName: 'Martin', service: 'Comptabilité', email: 'lucas.martin@exemple.fr', remote: false },
-    { id: 3, firstName: 'Inès', lastName: 'Bernard', service: 'Informatique', email: 'ines.bernard@exemple.fr', remote: true },
-    { id: 4, firstName: 'Hugo', lastName: 'Petit', service: 'Accueil', email: 'hugo.petit@exemple.fr', remote: false },
-    { id: 5, firstName: 'Léa', lastName: 'Robert', service: 'Ressources humaines', email: 'lea.robert@exemple.fr', remote: false },
-];
+// Données
+const contacts = ref([
+    { id: 1, firstName: 'Camille', lastName: 'Durand', service: 'Accueil', email: 'camille.durand@exemple.fr', remote: true, favorite: false },
+    { id: 2, firstName: 'Lucas', lastName: 'Martin', service: 'Comptabilité', email: 'lucas.martin@exemple.fr', remote: false, favorite: true },
+    { id: 3, firstName: 'Inès', lastName: 'Bernard', service: 'Informatique', email: 'ines.bernard@exemple.fr', remote: true, favorite: false },
+    { id: 4, firstName: 'Hugo', lastName: 'Petit', service: 'Accueil', email: 'hugo.petit@exemple.fr', remote: false, favorite: false },
+    { id: 5, firstName: 'Léa', lastName: 'Robert', service: 'Ressources humaines', email: 'lea.robert@exemple.fr', remote: false, favorite: false },
+]);
+
+// Recherche
+const search = ref("");
+
+// Formulaire
+const form = ref({ firstName: "", lastName: "", service: "Accueil", email: "" });
+const error = ref("");
+
+const favoritesCount = computed(() => contacts.value.filter(contact => contact.favorite).length);
+
+const filteredContacts = computed(() => {
+    return contacts.value.filter(contact => {
+        const fullName = contact.firstName + " " + contact.lastName;
+        return fullName.toLowerCase().includes(search.value.toLowerCase());
+    });
+});
+
+function onToggleFavorite(contact) {
+    contact.favorite = !contact.favorite;
+}
+
+function onRemove(id) {
+    contacts.value = contacts.value.filter(contact => contact.id !== id);
+}
+
+function onCreate() {
+    if (form.value.firstName !== "" && form.value.lastName !== "") {
+        contacts.value.push({ id: Date.now(), ...form.value, remote: false, favorite: false });
+
+        form.value = { firstName: "", lastName: "", service: "Accueil", email: "" };
+        error.value = "";
+    } else {
+        error.value = "Le prénom et le nom sont obligatoires.";
+    }
+}
 </script>
 
 <template>
     <h1>Annuaire du service</h1>
+    <p class="muted">{{ contacts.length }} contacts, dont {{ favoritesCount }} en favori.</p>
 
-    <article class="contact-card" :class="{ 'contact-card--remote': contact.remote }">
-        <h2 class="contact-card__name">{{ contact.firstName }} {{ contact.lastName.toUpperCase() }}</h2>
-        <p>Service : {{ contact.service }}</p>
-        <a :href="'mailto:' + contact.email">{{ contact.email }}</a>
+    <form class="contact-form" @submit.prevent="onCreate">
+        <input v-model.trim="form.firstName" type="text" placeholder="Prénom">
+        <input v-model.trim="form.lastName" type="text" placeholder="Nom">
+        <select v-model="form.service">
+            <option>Accueil</option>
+            <option>Comptabilité</option>
+            <option>Informatique</option>
+            <option>Ressources humaines</option>
+        </select>
+        <input v-model.trim="form.email" type="email" placeholder="E-mail">
+        <button type="submit" class="btn">Ajouter</button>
+    </form>
+    <p v-if="error" class="error">{{ error }}</p>
 
-        <p v-if="contact.remote" class="badge badge--remote">En télétravail</p>
-        <p v-else class="badge">Sur site</p>
+    <input v-model="search" type="search" class="search-bar" placeholder="Rechercher un contact">
 
-        <h3 class="contact-card__subtitle">Compétences</h3>
-        <ul class="contact-card__skills">
-            <li v-for="skill in contact.skills" :key="skill">{{ skill }}</li>
-        </ul>
-    </article>
+    <p v-if="filteredContacts.length === 0" class="muted">Aucun contact trouvé.</p>
 
-    <h2>Tous les contacts ({{ contacts.length }})</h2>
-    <div class="table-wrapper">
-        <table class="contacts-table">
-            <thead>
-                <tr>
-                    <th>Nom</th>
-                    <th>Service</th>
-                    <th>E-mail</th>
-                    <th>Présence</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="person in contacts" :key="person.id">
-                    <td>{{ person.firstName }} {{ person.lastName }}</td>
-                    <td>{{ person.service }}</td>
-                    <td><a :href="'mailto:' + person.email">{{ person.email }}</a></td>
-                    <td>{{ person.remote ? "Télétravail" : "Sur site" }}</td>
-                </tr>
-            </tbody>
-        </table>
+    <div class="contact-list">
+        <article
+            v-for="contact in filteredContacts"
+            :key="contact.id"
+            class="contact-card"
+            :class="{ 'contact-card--remote': contact.remote }"
+        >
+            <h2 class="contact-card__name">
+                <span v-if="contact.favorite" class="contact-card__star">★</span>
+                {{ contact.firstName }} {{ contact.lastName.toUpperCase() }}
+            </h2>
+            <p>Service : {{ contact.service }}</p>
+            <a :href="'mailto:' + contact.email">{{ contact.email }}</a>
+
+            <div class="contact-card__actions">
+                <button type="button" class="btn btn--light" @click="onToggleFavorite(contact)">
+                    {{ contact.favorite ? "Retirer des favoris" : "Ajouter aux favoris" }}
+                </button>
+                <button type="button" class="btn btn--danger" @click="onRemove(contact.id)">Supprimer</button>
+            </div>
+        </article>
     </div>
 </template>
 
@@ -99,44 +134,44 @@ const contacts = [
     margin-top: 0.75rem;
 }
 
-.badge {
-    display: block;
-    width: fit-content;
-    margin-top: 0.5rem;
-    padding: 0.1rem 0.6rem;
-    border-radius: 999px;
-    background: #eef0f3;
-    color: var(--muted);
-    font-size: 0.85rem;
-    font-weight: 600;
+.contact-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
 }
 
-.badge--remote {
-    background: #e8f6eb;
-    color: var(--green);
+@media (min-width: 640px) {
+    .contact-list {
+        grid-template-columns: repeat(2, 1fr);
+    }
 }
 
-.table-wrapper {
-    overflow-x: auto;
-    background: #fff;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+@media (min-width: 960px) {
+    .contact-list {
+        grid-template-columns: repeat(3, 1fr);
+    }
 }
 
-.contacts-table {
-    width: 100%;
-    border-collapse: collapse;
+.contact-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
 }
 
-.contacts-table th,
-.contacts-table td {
-    padding: 0.6rem 0.75rem;
-    border-bottom: 1px solid var(--border);
-    text-align: left;
-    white-space: nowrap;
+@media (min-width: 640px) {
+    .contact-form {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .contact-form input,
+    .contact-form select {
+        flex: 1 1 180px;
+        width: auto;
+    }
 }
 
-.contacts-table th {
-    background: #f8f9fb;
+.search-bar {
+    margin: 1rem 0;
 }
 </style>
